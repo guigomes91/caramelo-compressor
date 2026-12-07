@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# PDFs gerados em testes locais
+*_comprimido.pdf
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.idea/
+
+# Configuração local do Claude Code
+.claude/

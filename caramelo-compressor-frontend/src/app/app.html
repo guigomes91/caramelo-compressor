@@ -1,0 +1,185 @@
+<header class="topo">
+  <a class="marca" href="https://getcaramelo.dev" target="_blank" rel="noopener">
+    <span class="marca-icone" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="22" height="22">
+        <ellipse cx="16" cy="21" rx="7" ry="6" />
+        <ellipse cx="7.5" cy="13" rx="3" ry="3.6" />
+        <ellipse cx="13" cy="8" rx="3" ry="3.8" />
+        <ellipse cx="19" cy="8" rx="3" ry="3.8" />
+        <ellipse cx="24.5" cy="13" rx="3" ry="3.6" />
+      </svg>
+    </span>
+    <span class="marca-nome">getcaramelo<span class="ambar">.dev</span></span>
+  </a>
+  <span class="pill pill-contorno">Compressor de PDF</span>
+</header>
+
+<main class="conteudo">
+  <section class="intro">
+    <h1>Deixe seu PDF <span class="ambar">mais leve</span></h1>
+    <p>Escolha o arquivo, diga o tamanho que você precisa e baixe. Tudo roda no seu computador.</p>
+  </section>
+
+  <ol class="passos" aria-label="Etapas">
+    @for (p of ['Escolha o PDF', 'Defina o tamanho', 'Baixe o resultado']; track p; let i = $index) {
+      <li [class.ativo]="passoAtual() === i + 1" [class.feito]="passoAtual() > i + 1">
+        <span class="passo-num">{{ passoAtual() > i + 1 ? '✓' : i + 1 }}</span>
+        {{ p }}
+      </li>
+    }
+  </ol>
+
+  <section class="cartao">
+    @switch (etapa()) {
+      @case ('escolher') {
+        <label
+          class="dropzone"
+          [class.arrastando]="arrastando()"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave()"
+          (drop)="onDrop($event)"
+        >
+          <input type="file" accept="application/pdf,.pdf" (change)="onInput($event)" hidden />
+          <span class="dropzone-icone" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+              <path d="M14 3v5h5" />
+              <path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5" />
+            </svg>
+          </span>
+          <strong>Arraste o PDF aqui</strong>
+          <span class="muted">ou <span class="link">clique para escolher</span></span>
+        </label>
+      }
+
+      @case ('configurar') {
+        <div class="arquivo">
+          <span class="arquivo-tag">PDF</span>
+          <div class="arquivo-info">
+            <strong [title]="arquivo()?.name">{{ arquivo()?.name }}</strong>
+            <span class="muted">{{ formatar(arquivo()?.size ?? 0) }}</span>
+          </div>
+          <button class="btn-texto" type="button" (click)="recomecar()">Trocar</button>
+        </div>
+
+        <div class="campo">
+          <label for="alvo">Tamanho máximo do arquivo final</label>
+          <div class="presets">
+            @for (p of presets; track p) {
+              <button
+                type="button"
+                class="pill"
+                [class.pill-ativa]="alvoKb() === p"
+                [class.pill-contorno]="alvoKb() !== p"
+                (click)="definirAlvo(p)"
+              >
+                {{ formatar(p * 1024) }}
+              </button>
+            }
+          </div>
+          <div class="entrada">
+            <input
+              id="alvo"
+              type="number"
+              min="10"
+              step="50"
+              [value]="alvoKb()"
+              (input)="definirAlvo($any($event.target).value)"
+            />
+            <span class="sufixo">KB</span>
+          </div>
+          @if (!alvoValido()) {
+            <p class="aviso aviso-erro">Use pelo menos 10 KB.</p>
+          } @else if (jaCabe()) {
+            <p class="aviso">Seu arquivo já tem menos que {{ formatar(alvoKb() * 1024) }}. Ainda dá para comprimir sem perder qualidade.</p>
+          }
+        </div>
+
+        <button class="btn-primario" type="button" [disabled]="!alvoValido()" (click)="comprimir()">
+          Comprimir PDF
+        </button>
+      }
+
+      @case ('comprimindo') {
+        <div class="carregando">
+          <div class="spinner" aria-hidden="true"></div>
+          <strong>{{ processando() ? 'Comprimindo…' : 'Enviando arquivo…' }}</strong>
+          <span class="muted">
+            {{ processando() ? 'Procurando a melhor qualidade que cabe em ' + formatar(alvoKb() * 1024) : progressoUpload() + '%' }}
+          </span>
+          <div class="barra"><div class="barra-fill" [class.indeterminada]="processando()" [style.width.%]="processando() ? 100 : progressoUpload()"></div></div>
+        </div>
+      }
+
+      @case ('pronto') {
+        @if (resultado(); as r) {
+          <div class="resultado">
+            <span class="selo" [class.selo-alerta]="!r.alvoAtingido">
+              {{ r.alvoAtingido ? 'Pronto! Cabe no limite' : 'Não chegou ao limite' }}
+            </span>
+
+            <p class="reducao">
+              @if (reducao() > 0) {
+                <span class="ambar">{{ reducao() }}%</span> menor
+              } @else {
+                Sem redução possível
+              }
+            </p>
+
+            <div class="comparacao">
+              <div class="linha">
+                <span class="rotulo">Antes</span>
+                <div class="trilho"><div class="fill fill-antes" style="width: 100%"></div></div>
+                <span class="valor">{{ formatar(r.tamanhoOriginal) }}</span>
+              </div>
+              <div class="linha">
+                <span class="rotulo">Depois</span>
+                <div class="trilho"><div class="fill fill-depois" [style.width.%]="larguraFinal()"></div></div>
+                <span class="valor ambar">{{ formatar(r.tamanhoFinal) }}</span>
+              </div>
+            </div>
+
+            @if (!r.alvoAtingido) {
+              <p class="aviso">
+                Esse é o menor tamanho que deu para chegar sem destruir o documento. A redução vem das imagens;
+                PDFs só com texto encolhem pouco.
+              </p>
+            }
+
+            <button class="btn-primario" type="button" (click)="baixar()">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+              </svg>
+              Baixar {{ r.nomeArquivo }}
+            </button>
+            <div class="acoes-secundarias">
+              <button class="btn-texto" type="button" (click)="ajustarAlvo()">Mudar o tamanho</button>
+              <button class="btn-texto" type="button" (click)="recomecar()">Comprimir outro PDF</button>
+            </div>
+          </div>
+        }
+      }
+
+      @case ('erro') {
+        <div class="erro">
+          <strong>Não deu certo</strong>
+          <p class="muted">{{ erro() }}</p>
+          <button class="btn-primario" type="button" (click)="recomecar()">Tentar de novo</button>
+        </div>
+      }
+    }
+  </section>
+
+  <p class="privacidade">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+    Seus arquivos não saem da sua máquina.
+  </p>
+</main>
+
+<footer class="rodape">
+  <a href="https://getcaramelo.dev" target="_blank" rel="noopener">getcaramelo.dev</a>
+  <span class="rodape-sep" aria-hidden="true">·</span>
+  <a class="rodape-fonte" [href]="repositorioUrl" target="_blank" rel="noopener">Código aberto (AGPL-3.0)</a>
+</footer>
